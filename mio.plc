@@ -1,0 +1,500 @@
+if s2
+	wStato=0 ; 0=stato iniziale, 1=domanda1, 2=domanda2, 3=domanda3, 4=domanda4, 5=domanda5, 6=risultato
+	wIcon=0	 ; 0=pagina iniziale, 1=domanda1, 2=domanda2, 3=domanda3, 4=domanda4, 5=domanda5, 6=risultato, 404=fittizia
+	wPuntiSportivo=0        ; Cane 0
+  wPuntiTranquillo=0      ; Cane 1
+  wPuntiCoccole=0         ; Cane 2
+  wPuntiProtettivo=0      ; Cane 3
+  wPuntiIntelligente=0    ; Cane 4
+  wCheckup=1
+  wCane=404
+  fToggle=1
+  wZeroRisposte=1
+  open 0
+  color kC_BK
+  paper kC_WH!
+  font 13
+endif
+
+; TUTTE LE FUNZIONI SBR---------------------------------------
+; DISEGNO ICONA Inizia/Riprova                 ?? NON SO PERCHE' USARE print SINFO 133:s NON FUNZIONA, era una macro prima
+sbr S_icona_centro
+  gcursor 300,800
+  icon 1179
+  font 113
+  color kC_WH                       ; COLORE TESTO BIANCO
+  paper kC_BL02                     ; STESSO FONT BACKGROUND COLOR DELL' ICONA
+  gcursor 310,810
+endsbr
+
+; FONT 13 & COLORE TESTO NERO BG BIANCO
+sbr S_font_colore
+  open 0
+  color kC_BK
+  paper kC_WH!
+  font 13
+endsbr
+
+; CLEAR PAGINA PRECEDENTE
+sbr S_clear
+  open 0                      ; ridondante a S_font_colore ??
+  wframe 0
+  window 0 0,-wPixV,-wPixH
+  clear
+endsbr
+
+; INCREMENTO wStato/wIcon
+sbr S_pag_suc
+  wIcon=wIcon+1
+  wStato=wStato+1
+  wCheckup=1
+  wBackup=1
+endsbr
+
+; verifica click sul display (area quadrata)
+; P1=posizione H
+; P2=posizione V
+; P3=delta posizone
+; P4=comando
+sbr S_dpy_pos,0,0,4,0
+  new w10,w11,w12
+  w10 = lw0
+  w11 = lw2
+  w12 = lw4
+  fCheckPosDpy = 0
+  if wTouchH>=(w10-w12) and wTouchH<=(w10+w12)
+    if wTouchV>=(w11-w12) and wTouchV<=(w11+w12)
+      fCheckPosDpy = 1
+      wTA = lw6
+    endif
+  endif
+endsbr
+; verifica click sul display (area rettangolare)
+; P1=posizione H
+; P2=posizione V
+; P3=delta posizone H
+; P4=delta posizone V
+; P5=comando
+sbr S_dpy_pos_r,0,0,5,0
+  new w10,w11,w12,w13
+  w10 = lw0
+  w11 = lw2
+  w12 = lw4
+  w13 = lw6
+  fCheckPosDpy = 0
+  if wTouchH>=(w10-w12) and wTouchH<=(w10+w12)
+    if wTouchV>=(w11-w13) and wTouchV<=(w11+w13)
+      fCheckPosDpy = 1
+      wTA = lw8
+    endif
+  endif
+endsbr
+
+; visualizza una icona
+; P1=coordinata X
+; P2=coordinata Y
+; P3=codice icona
+sbr S_showIcon,0,0,3,0
+  if not f1033
+    gcursor lw0,lw2
+    icon lw4
+  endif
+endsbr
+
+
+; TUTTE LE FUNZIONI MACRO   ---------------------------------------
+; MACRO PER PAGINE RISPOSTA CANE
+; defm M_tipo_cane
+;   call S_font_colore
+;   call S_clear
+
+;   icon file @0
+
+;   gcursor 0,50
+;   print SINFO 130:s
+;   gcursor 0,150
+;   print SINFO 131:s
+; endm
+
+; disegna la pagina risultato con immagine/video
+; P1 = percorso del file immagine (jpg o avi)
+defm M_risultato
+  call S_clear
+
+  icon file @0
+
+  gcursor 0,50
+  print SINFO 130:s
+  gcursor 0,150
+  print SINFO 131:s
+
+  call S_icona_centro
+endm
+; here it makes sense to use it even if it doesnt seem as KISS because it gets reused in two 
+; synched animations and remembers the data of previous SINFOs
+
+; print messaggio nazionale, allineato al centro
+; P1=posizione H
+; P2=posizione V
+; P3=codice messaggio
+; P4=font
+defm M_msg_cen_gen
+  new w0,w1,w2,w10,w11,w12,w13
+  new v0
+  w2 = @2
+  open 0
+  font @3
+  gattr p=2
+  if w2=9999
+    w1 = printsize("            ")
+  else
+    if w2<9000
+      w0 = 1000+w2+100*wCountry
+    else
+      w0 = w2
+    endif
+    w1 = printsize(msg w0)
+  endif
+
+  ; ST 15/10/2025
+  ; approssimazione per centrare i messaggi in thailandese
+  if wCountry=kN_TH
+	SINFO 110 = MSG w0
+	w10 = sinfo 110[0]    ; num caratteri messaggio
+	w11 = 1               ; indice caratteri         
+	w13 = 0               ; numero di caratteri non diacritici
+	for w10
+	  w12 = utf8code(sinfo 110,w11)
+	  if (w12<3636 or w12>3662)   ; se il carattere è NON un diacritico
+        w13=w13+1
+	  endif
+	  w11=w11+1
+	next
+	v0 = TOFP(w1) / TOFP(w10) * TOFP(w13)
+	w1 = TOINT(v0) - (3*(w10-w13))      ; aggiungo un offset per ogni diacritico	
+  endif
+
+  w1 = @0-w1 div 2
+  gcursor w1,@1
+  if w2=9999
+    print "               "
+  else
+    print w0:m
+  endif
+endm
+
+; --------------------------------------------------------------
+
+; Touchscreen ---------------------------------------------------
+readevent w0,wTouchH,wTouchV     ; cattura evento touchscreen reale
+
+; EVENTI CLICK SCHERMO
+if w0=1 OR w0=3
+  call S_dpy_pos_r 395,825,95,25,1  ; INIZIA/RIPROVA
+  call S_dpy_pos 275,650,90,2       ; SI'
+  call S_dpy_pos 525,650,90,3       ; NO
+
+  fInattivo=0                       ; C'E STATO UN TOCCO IN QUESTO CICLO MACCHINA
+
+  if fScreensaverAttivo             ; SE ERAVANO NEL SCREENSAVER
+    fScreensaverAttivo=0            ; DISATTIVARE SCREENSAVER
+    wCheckup=1                      ; ATTENTATO RIPRISTINO PAGINA PRECEDENTE A SCREENSAVER
+    wBackup=1                       ; ATTENTATO RIPRISTINO PAGINA PRECEDENTE A SCREENSAVER
+    ; TOGLIE IL VIDEO ALL' USCITA SCREENSAVER
+    info 2153=0   ; stop riproduzione video
+    ; info 2402=16  ; ripristino grafica 16 bit, non serve?
+  endif
+
+  ; HA CLICCATO "Inizia!"
+  if wTA = 1 AND wStato = 0
+    call S_pag_suc
+
+  ; HA CLICCATO "Si'"
+  else if wTA = 2 AND wStato >= 1 AND wStato <= 5
+    wZeroRisposte=0
+    if wStato = 1        ; SIAMO NELLO STATO 1
+      wPuntiSportivo=wPuntiSportivo+1
+      ; wPuntiProtettivo=wPuntiProtettivo+0.5
+      ; wPuntiIntelligente=wPuntiIntelligente+0.5
+      call S_pag_suc
+    else if wStato = 2  ; SIAMO NELLO STATO 2
+      wPuntiTranquillo=wPuntiTranquillo+1
+      ; wPuntiCoccole=wPuntiCoccole+0.5
+      call S_pag_suc
+    else if wStato = 3  ; SIAMO NELLO STATO 3
+      wPuntiCoccole=wPuntiCoccole+1
+      ; wPuntiTranquillo=wPuntiTranquillo+0.5
+      call S_pag_suc
+    else if wStato = 4  ; SIAMO NELLO STATO 4
+      wPuntiProtettivo=wPuntiProtettivo+1
+      ; wPuntiSportivo=wPuntiSportivo+0.5
+      call S_pag_suc
+    else if wStato = 5  ; SIAMO NELLO STATO 5
+      wPuntiIntelligente=wPuntiIntelligente+1
+      ; wPuntiSportivo=wPuntiSportivo+0.5
+      call S_pag_suc
+    endif
+
+  ; HA CLICCATO "No"
+  else if wTA = 3 AND wStato >= 1 AND wStato <= 5
+    call S_pag_suc
+
+  ; HA CLICCATO "Riprova!" -> RESET 
+  else if wTA = 1 AND wStato = 6
+    wStato=0
+    wIcon=0
+    wCheckup=1
+    wBackup=1
+    wCane=404
+    ; fToggle=1
+    wPuntiSportivo=0        ; Cane 0
+    wPuntiTranquillo=0      ; Cane 1
+    wPuntiCoccole=0         ; Cane 2
+    wPuntiProtettivo=0      ; Cane 3
+    wPuntiIntelligente=0    ; Cane 4
+  endif
+  wTA=0
+else
+  fInattivo=1                       ; NON C'E STATO UN CLICK IN QUESTO CICLO MACCHINA
+endif
+
+; GRAFICA PAGINA 0 (INIZIALE)
+if wIcon = 0 AND wCheckup = 1
+  ; RIDISEGNA IMMAGINE DEFAULT
+  call S_clear
+  icon file "s:personalita.jpg"
+  font 117
+  gcursor 130,50
+  print "Test personalità"
+
+  font 13
+  gcursor 150,200
+  print "Che tipo di cane sei?"
+
+  call S_icona_centro
+  print "Inizia!"
+
+  call S_font_colore
+
+  ; ?? ne vale la pena usare M_risultato oppure fare sbr a parte per bottone
+  wCheckup=0  
+endif
+
+
+; GRAFICA PAGINE 1-5 (DOMANDE) -------------------------------------
+if wIcon >= 1 AND wIcon <= 5 AND wCheckup = 1
+  call S_clear
+  icon file "s:personalita.jpg"
+  gcursor 50,50
+  ; DOMANDA 1
+  if wIcon = 1
+    print "Ti piace correre o fare sport"
+    gcursor 50,80
+    print "all'aperto ogni giorno?"
+  ; DOMANDA 2
+  else if wIcon = 2
+    print "Ti piace comodo sul divano,"
+    gcursor 50,80
+    print "senza troppo movimento?"
+  ; DOMANDA 3
+  else if wIcon = 3
+    print "Ti sciogli quando vedi"
+    gcursor 50,80
+    print "qualcosa di piccolo e coccoloso?"
+  ; DOMANDA 4
+  else if wIcon = 4
+    print "Ti senti più tranquillo sapendo che "
+    gcursor 50,80
+    print "casa tua è ben protetta?"
+  ; DOMANDA 5
+  else if wIcon = 5
+    print "Ti risolvere enigmi o imparare "
+    gcursor 50,80
+    print "cose nuove velocemente?"
+  endif
+
+  call S_font_colore
+  ; DISEGNO LE ICONE SI'/NO (CAN'T MAKE CALLS IN SBR) --------
+  call S_showicon 185,560,1032
+  call S_showicon 435,560,1032
+  M_msg_cen_gen 275,635,19,w_Font03b      ; Sì
+  M_msg_cen_gen 525,635,18,w_Font03b      ; No
+  wCheckup=0 
+endif
+
+; LOGICA PAGINA RISPOSTA --------------------------------------
+if wStato = 6 AND wCheckup = 1
+  w900=wPuntiSportivo     ; ASSEGNAZIONE INIZIALE
+  wCane=0                 ; = wPuntiSportivo
+
+  if wPuntiTranquillo > w900
+    w900=wPuntiTranquillo
+    wCane=1
+  endif
+  if wPuntiCoccole > w900
+    w900=wPuntiCoccole
+    wCane=2
+  endif
+  if wPuntiProtettivo > w900
+    w900=wPuntiProtettivo
+    wCane=3
+  endif
+  if wPuntiIntelligente > w900
+    w900=wPuntiIntelligente
+    wCane=4
+  endif
+
+  ; wCheckup=0                  ; Cosi' wIcon consuma stesso flag subito dopo
+  fToggle=1
+  if wZeroRisposte = 1
+    wCane=404
+  endif
+endif
+
+
+; REMOVIN THIS CAUSED A FOREVER GRAPHICAL LOOP
+; GRAFICA PAGINA RISPOSTA  ------------------------------------
+if wIcon = 6 AND wCheckup = 1
+  call S_font_colore
+
+  if wCane = 0
+    open str SINFO 130
+    print "Ti serve un cane SPORTIVO: "
+    open str SINFO 131
+    print "Husky, Pastore Tedesco o Border Collie!"
+    M_risultato "s:husky.jpg"
+
+  else if wCane = 1
+    open str SINFO 130
+    print "Ti serve un cane TRANQUILLO:"
+    open str SINFO 131
+    print "Bulldog Francese, Carlino o Basset Hound!"
+    M_risultato "s:carlino.jpg"
+
+  else if wCane = 2
+  	open str SINFO 130
+    print "Ti serve un cane da COCCOLE:"
+    open str SINFO 131
+    print "Barboncino, Cavalier o Bichon!"
+    M_risultato "s:cavalier.jpg" 
+
+  else if wCane = 3
+  	open str SINFO 130
+    print "Ti serve un cane PROTETTIVO:"
+    open str SINFO 131
+    print "Rottweiler, Pastore Belga o Dobermann!"
+    M_risultato "s:pastore_belga.jpg"
+    
+  else if wCane = 4  
+    open str SINFO 130
+    print "Ti serve un cane INTELLIGENTE:"
+    open str SINFO 131
+    print "Border Collie o Labrador!"
+    M_risultato "s:border_collie.jpg"
+
+  else if wZeroRisposte = 1
+    open str SINFO 130
+    print "Errore: "
+    open str SINFO 131
+    print "non hai risposto a nessuna domanda!"
+    M_risultato "s:border_collie.jpg"               ; METTERE IMMAGINE DI ERRORE QUI
+  endif
+
+
+	print "Riprova!"
+
+  call S_font_colore
+  wCheckup=0
+endif
+
+; SCREENSAVER ----------------------------------------------
+if tim(fInattivo, 10)             ; 10 SECONDI CONTINUI Sgit commENZA TOCCO
+  if not fScreensaverAttivo       ; SE SCREENSAVER NON ERA ATTIVO       
+    fScreensaverAttivo=1          ; SCREENSAVER ATTIVO
+  endif
+  if wCane = 0
+    call S_clear
+    icon file "s:cane_sportivo.avi"
+  else if wCane = 1
+    call S_clear
+    icon file "s:cane_tranquillo.avi"
+  else if wCane = 2
+    call S_clear
+    icon file "s:cane_coccole.avi"
+  else if wCane = 3
+    call S_clear
+    icon file "s:cane_protettivo.avi"
+  else if wCane = 4
+    call S_clear
+    icon file "s:cane_intelligente.avi"
+  else 
+    call S_clear
+    icon file "s:screensaver_default.avi"
+  endif
+endif
+
+; ANIMAZIONI PAGINE RISPOSTA --------------------------------------------------------------------------------------
+;ANIMAZIONE PRIMARIA
+if tim (fToggle, 5)                   ; sono passati 5 secondi con questo if a True?
+  if wIcon = 6 AND not fScreensaverAttivo ; SE PAGINA = 6 E fSA = 0
+    ; ANIMAZIONE PAGINA RISPOSTA 1
+    if wCane = 0
+      open str SINFO 130
+      print "Ti serve un cane SPORTIVO: "
+      open str SINFO 131
+      print "Husky, Pastore Tedesco o Border Collie!"
+      M_risultato "s:border_collie_sport.jpg"
+    ; ANIMAZIONE PAGINA RISPOSTA 2
+    else if wCane = 1
+      open str SINFO 130
+      print "Ti serve un cane TRANQUILLO: "
+      open str SINFO 131
+      print "Bulldog Francese, Carlino o Basset Hound!"
+      M_risultato "s:basset_hound.jpg"
+    ; ANIMAZIONE PAGINA RISPOSTA 3
+    else if wCane = 2
+      open str SINFO 130
+      print "Ti serve un cane da COCCOLE: "
+      open str SINFO 131
+      print "Barboncino, Cavalier o Bichon!"
+      M_risultato "s:bichon.jpg"
+    ; ANIMAZIONE PAGINA RISPOSTA 4
+    else if wCane = 3
+      open str SINFO 130
+      print "Ti serve un cane PROTETTIVO: "
+      open str SINFO 131
+      print "Rottweiler, Pastore Belga o Dobermann!"
+      M_risultato "s:rottweiler.jpg"
+    ; ANIMAZIONE PAGINA RISPOSTA 5
+    else if wCane = 4
+      open str SINFO 130
+      print "Ti serve un cane INTELLIGENTE: "
+      open str SINFO 131
+      print "Border Collie o Labrador"
+      M_risultato "s:labrador.jpg"
+    endif
+
+    print "Riprova!"
+    call S_font_colore
+
+    fToggle=0
+  endif  
+
+  ; ANIMAZIONE SECONDARIA
+  if tim (not fToggle, 5)
+    if wCane = 0
+      M_risultato "s:husky.jpg"
+      else if wCane = 1
+        M_risultato "s:carlino.jpg"
+      else if wCane = 2
+        M_risultato "s:cavalier.jpg"
+      else if wCane = 3
+        M_risultato "s:pastore_belga.jpg"
+      else if wCane = 4
+       M_risultato "s:border_collie.jpg"
+    endif
+    fToggle=1
+  endif
+endif
+; FINE ANIMAZIONI ---------------------------------------------------------------------------------------
+end
